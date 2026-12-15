@@ -34,6 +34,34 @@ WHERE t.schemaname IN ('application','public') AND p.tablename IS NULL
 ORDER BY 1,2;
 ```
 
+## To see which table is not include in publication:-
+
+```sql
+SELECT t.schemaname, t.tablename
+FROM pg_tables t
+LEFT JOIN pg_publication_tables p
+  ON p.schemaname = t.schemaname AND p.tablename = t.tablename AND p.pubname = 'datastream_pub'
+WHERE t.schemaname IN ('application','public') AND p.tablename IS NULL
+ORDER BY 1,2;
+```
+
+## Included or not included :- 
+
+```sql
+SELECT t.schemaname,
+       t.tablename,
+       CASE WHEN p.tablename IS NOT NULL THEN 'INCLUDED' ELSE 'NOT INCLUDED' END AS publication_status
+FROM pg_tables t
+LEFT JOIN pg_publication_tables p
+  ON  p.pubname    = 'datastream_pub'
+  AND p.schemaname = t.schemaname
+  AND p.tablename  = t.tablename
+WHERE t.schemaname IN ('application','public')
+ORDER BY publication_status, t.schemaname, t.tablename;
+```
+
+
+
 > [!IMPORTANT]
 > Any table that is in the include list but shows up in this result must be fixed before resuming the stream.
 
@@ -72,7 +100,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE heiq_owner IN SCHEMA application GRANT SELECT 
 ALTER PUBLICATION datastream_pub ADD TABLE application.<table1>, application.<table2>;
 ```
 
-PostgreSQL 15 or later, to cover the whole schema:
+PostgreSQL 15 or later, to cover the whole schema and all tables:
 
 ```sql
 ALTER PUBLICATION datastream_pub ADD TABLES IN SCHEMA application;
@@ -136,3 +164,27 @@ FROM pg_replication_slots;
 - [ ] `datastream_user` has SELECT on all of them
 - [ ] Stream status is **Running**
 - [ ] Slot lag is back to normal
+
+## NOTE:-
+
+## Check the slot, then resume
+
+```sql
+SELECT slot_name, active, wal_status FROM pg_replication_slots;
+SHOW wal_level;
+```
+
+## How the status is decided
+| wal_status | Meaning | Action |
+|---|---|---|
+| `reserved` | Retained WAL is within `max_wal_size` (normal) | None |
+| `extended` | Retained WAL is beyond `max_wal_size`, but still protected by the slot | Resume the stream, check disk space |
+| `unreserved` | The slot is about to lose WAL at the next checkpoint | Urgent: resume the stream or free up space immediately |
+| `lost` | WAL was removed, so the slot is unusable | Recreate the slot and run a backfill |
+
+
+## Why "extended" matters
+
+extended means the slot is holding back more WAL than max_wal_size. 
+While the stream was down, WAL has been piling up on the server. Check how much, and that the disk has room:
+
