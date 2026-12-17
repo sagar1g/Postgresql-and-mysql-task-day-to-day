@@ -63,6 +63,8 @@ sudo systemctl restart postgresql
 
 The service name may differ, for example `postgresql-16`.
 
+## NOTE
+
 > No `CREATE EXTENSION` is required.
 
 ## Verification
