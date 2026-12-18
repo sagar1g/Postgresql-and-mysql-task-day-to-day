@@ -72,7 +72,7 @@ Audit line fields: `AUDIT_TYPE, STATEMENT_ID, SUBSTATEMENT_ID, CLASS, COMMAND, O
 
 | Parameter | Meaning |
 |---|---|
-| `log_line_prefix` | Text added before each line, e.g. `'%m [%p] %u@%d %h '` = time, pid, user@db, client host |
+| `log_line_prefix` | Text added before each line, e.g. `'%t [%p-%l]: user=%u,db=%d,app=%a,client=%h '` = time, pid, user@db, client host |
 | `log_min_duration_statement` | `-1` off, `0` log every statement with duration, `500` only statements slower than 500 ms |
 | `log_connections` | Log each login |
 | `log_disconnections` | Log each logout |
