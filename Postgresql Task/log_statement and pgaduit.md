@@ -6,9 +6,11 @@ PostgreSQL has two ways to record SQL activity. They are controlled by different
 
 ## Main Difference:- 
 
-log_statement is like a diary of SQL text. It writes down "someone ran this query." That's all.
+**log_statement** is like a diary of SQL text. It writes down "someone ran this query." That's all.
 
-pgaudit.log is like a security camera report. It writes down who did what, what type of action it was, and which table was touched, in a fixed format that's easy to search and prove to an auditor.
+**pgaudit.log** is like a security camera report. It writes down who did what, what type of action it was, and which table was touched, in a fixed format that's easy to search and prove to an auditor.
+
+
 
 | Component | Purpose |
 |---|---|
