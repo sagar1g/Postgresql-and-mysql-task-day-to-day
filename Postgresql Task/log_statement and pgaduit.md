@@ -4,6 +4,12 @@
 
 PostgreSQL has two ways to record SQL activity. They are controlled by different settings and serve different purposes.
 
+## Main Difference:- 
+
+log_statement is like a diary of SQL text. It writes down "someone ran this query." That's all.
+
+pgaudit.log is like a security camera report. It writes down who did what, what type of action it was, and which table was touched, in a fixed format that's easy to search and prove to an auditor.
+
 | Component | Purpose |
 |---|---|
 | `log_statement` | Built-in. Logs the SQL text of statements |
