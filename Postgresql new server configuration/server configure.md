@@ -217,6 +217,31 @@ ORDER BY n_dead_tup DESC
 LIMIT 10;
 ```
 
+## To see setting
+
+```sql
+
+SELECT name,
+       current_setting(name) AS value,
+       source,
+       sourcefile,
+       pending_restart
+FROM pg_settings
+WHERE name IN (
+  'shared_buffers', 'work_mem', 'maintenance_work_mem', 'effective_cache_size',
+  'wal_level', 'max_wal_size', 'checkpoint_completion_target',
+  'archive_mode', 'archive_command',
+  'autovacuum', 'autovacuum_max_workers', 'log_min_duration_statement',
+  'listen_addresses', 'log_connections', 'log_disconnections', 'log_hostname',
+  'logging_collector', 'log_statement', 'log_directory', 'log_filename',
+  'log_rotation_age', 'shared_preload_libraries'
+)
+OR name LIKE 'pgaudit.%'
+ORDER BY name;
+
+```
+
+
 ## Notes
 
 - These are starting points. Test changes and monitor before applying them to production.
