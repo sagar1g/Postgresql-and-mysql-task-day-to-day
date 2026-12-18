@@ -19,7 +19,7 @@ Edit `postgresql.conf`:
 
 ```conf
 log_min_duration_statement = 3s
-log_line_prefix = '%m [%p] %u@%d '    # timestamp, pid, user@db
+log_line_prefix = '%t [%p-%l]: user=%u,db=%d,app=%a,client=%h '    
 ```
 
 Apply with a reload (no restart needed):
