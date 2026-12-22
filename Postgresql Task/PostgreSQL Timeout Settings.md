@@ -92,6 +92,12 @@ WHERE state LIKE 'idle%'
 ORDER BY idle_for DESC;
 ```
 
+| State you see | Parameter to set |
+|---|---|
+| `idle` | `idle_session_timeout` |
+| `idle in transaction` | `idle_in_transaction_session_timeout` |
+| `idle in transaction (aborted)` | `idle_in_transaction_session_timeout` |
+
 ## PostgreSQL 17+
 
 `transaction_timeout` limits the total length of a transaction, whether it is busy or idle.
