@@ -67,6 +67,8 @@ The service name may differ, for example `postgresql-16`.
 
 > No `CREATE EXTENSION` is required.
 
+> You can't see passwordcheck in the extension list, because it is not an extension. That is why your query returned 0 rows. It is a loadable library with no CREATE EXTENSION step, so it will never appear in pg_extension or pg_available_extensions.
+
 ## Verification
 
 ```sql
