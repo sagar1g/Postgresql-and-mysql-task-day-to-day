@@ -105,3 +105,29 @@ ORDER BY idle_for DESC;
 ```sql
 SET transaction_timeout = '10min';
 ```
+
+## When to set `statement_timeout`
+
+Set `statement_timeout` when you don't want any query to run longer than a certain time.
+
+| Situation | Suggested value |
+|---|---|
+| Web app or API user (users are waiting) | `5s` to `30s` |
+| Manual queries on production | `1min` |
+| Reporting or analytics user | `5min` to `30min` |
+| Backups, migrations, index creation | `0` (disabled) |
+
+These are starting points, so check how long your normal queries take first.
+
+```sql
+-- application user
+ALTER ROLE app_user SET statement_timeout = '30s';
+
+-- reporting user
+ALTER ROLE report_user SET statement_timeout = '10min';
+
+-- before a long migration, in that session only
+SET statement_timeout = 0;
+```
+
+Avoid setting it server-wide in `postgresql.conf`, because it can also cancel long maintenance jobs.
