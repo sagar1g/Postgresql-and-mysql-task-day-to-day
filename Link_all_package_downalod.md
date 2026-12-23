@@ -1,42 +1,42 @@
-**Postgresql**
+## Postgresql
 
-## For RPM Package download:- 
+**For RPM Package download**:- 
 
 ```
 https://download.postgresql.org/pub/repos/yum
 
 ```
 
-## windows binaries package
+**windows binaries package**
 
 ```
 https://www.enterprisedb.com/download-postgresql-binaries
 
 ```
 
-## source package
+**source package**
 
 ```
 https://download.postgresql.org/pub/source/v15.6/
 
 ```
-**Mysql**
+## Mysql
 
-## binaries package
+**binaries package**
 
 ```
  https://downloads.mysql.com/archives/community/
 ```
 
-## mysql github course link
+**mysql github course link**
 
 ```
 https://github.com/abidmunirmalik/mysql-dba-course/blob/main/mysql-major-upgrade.md
 ```
 
-**Mongodb**
+## Mongodb
 
-## For Rpm package
+**For Rpm package**
 
 ```
 https://repo.mongodb.org/yum/redhat/8/mongodb-org/8.0
