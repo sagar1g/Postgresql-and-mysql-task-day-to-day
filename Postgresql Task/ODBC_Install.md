@@ -75,6 +75,21 @@ make
 make install
 ```
 
+## Note:- 
+
+``` sql
+Somtime while we excute make command we get below error
+
+psqlodbc.h:112:10: fatal error: sql.h: No such file or directory
+ #include <sql.h>
+          ^~~~~~~
+solution:- 
+rpm -q unixODBC
+install unixODBC
+
+```
+
+
 ## 5. Check the driver
 
 ```bash
