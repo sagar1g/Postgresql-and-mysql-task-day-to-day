@@ -57,6 +57,17 @@ make distclean
 ./configure --prefix=/usr/psqlodbc15 --with-unixodbc --with-libpq=/opt/postgresql-15.6 LDFLAGS="-Wl,-rpath,/opt/postgresql-15.6/lib"
 ```
 
+## NOTE:-
+
+```
+sometime while we excute configure command we get below error
+
+configure: error: libpq library version >= 9.2 is required
+
+To sloved this we need to install postgresql devel pacakges
+
+```
+
 ## 4. Build and install
 
 ```bash
