@@ -5,7 +5,7 @@ Run all commands as `root`, one at a time.
 | Item | Path |
 |---|---|
 | Source folder | `/home/infra.mg/psqlodbc-15.00.0000` |
-| PostgreSQL | `/opt/postgresql-15.6` |
+| PostgreSQL | `find on server` |
 | Driver install location | `/usr/psqlodbc15` |
 | ODBC driver config | `/etc/unixODBC/odbcinst.ini` |
 
