@@ -26,6 +26,14 @@ Install any that are missing:
 zypper install gcc make unixODBC unixODBC-devel
 ```
 
+## Source packages
+
+``` sql
+wget https://ftp.postgresql.org/pub/odbc/versions.old/src/psqlodbc-15.00.0000.tar.gz
+
+```
+
+
 ## 2. Find the required files
 
 ```bash
