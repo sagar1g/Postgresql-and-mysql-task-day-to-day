@@ -110,7 +110,7 @@ passwordcheck.min_password_length = 12
 
 Restart PostgreSQL after changing it. Confirm the exact parameter name in the documentation for your version.
 
-## To check paarmeter
+## To check which parameter we need to set config file
 
 ```sql
 SELECT name, setting, unit FROM pg_settings WHERE name LIKE 'passwordcheck.%';
