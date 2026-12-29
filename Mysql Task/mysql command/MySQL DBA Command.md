@@ -286,6 +286,11 @@ mysqldump -u root -p --routines --triggers --single-transaction \
   --log-error=/backup-mysql/backup_error_log/mysqldump_error_table.txt \
   sdms wb2_v_vbrk_vbrp2 | gzip -c > /backup-mysql/wb2_v_vbrk_vbrp2.sql.gz
 ```
+Database backup (without Create)
+```
+mysqldump -u root -p --no-create-db --triggers --routines --events --all-databases \
+  --single-transaction --source-data=2 > all_db_backup.sql
+```
 
 ## Restore
 
