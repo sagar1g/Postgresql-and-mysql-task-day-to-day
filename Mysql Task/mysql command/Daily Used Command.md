@@ -2,12 +2,30 @@
 
 ---
 
-## 1. Authentication Plugin & Transport Security
+## 1. Security Compliance & Authentication
 
-### Update User Authentication Plugin
+### 1.1 Disable MySQL Command History (CIS / Audit Finding 1.3)
 
+#### Immediate File Clean & Symlink Redirection
+```bash
+# Clean existing history files across system accounts
+find /home /root -name ".mysql_history" -exec rm -f {} \;
+
+# Link root history permanently to /dev/null
+ln -sf /dev/null /root/.mysql_history
+```
+
+#### Global Persistent Environment Enforcement
+```bash
+# Enforce MYSQL_HISTFILE=/dev/null across all user shell sessions
+printf '#!/bin/sh\nexport MYSQL_HISTFILE=/dev/null\n' > /etc/profile.d/disable_mysql_history.sh
+chmod 644 /etc/profile.d/disable_mysql_history.sh
+source /etc/profile.d/disable_mysql_history.sh
+```
+
+### 1.2 User Authentication Plugin Management
 ```sql
--- MySQL 8.0 compatible (legacy native password)
+-- MySQL 8.0 legacy compatibility (native password)
 ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'MyStrongPassword';
 
 -- MySQL 8.0 / 8.4+ recommended default
@@ -16,24 +34,25 @@ ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY 'MyStrong
 FLUSH PRIVILEGES;
 ```
 
-### Verify SSL/TLS Transport Enforcement
-
+### 1.3 Transport Security Enforcement (SSL/TLS)
 ```sql
--- Check if SSL/TLS is strictly required for incoming connections
+-- Verify if encrypted connections are strictly enforced
 SHOW GLOBAL VARIABLES LIKE 'require_secure_transport%';
+
+-- Enable TLS enforcement dynamically (clients without SSL will be rejected)
+SET GLOBAL require_secure_transport = ON;
 ```
 
 ---
 
 ## 2. User & Privilege Management
 
-### Read-Only Auditor / Security Scanner User (Tenable / Nessus)
-
+### 2.1 Security Scanner / Read-Only Auditor Account (Tenable / Nessus)
 ```sql
--- Create read-only user (replace password with secure credential)
-CREATE USER 'tanableuser'@'localhost' IDENTIFIED BY 'StrongPassword123!';
+-- Create dedicated read-only auditor account
+CREATE USER 'tanableuser'@'localhost' IDENTIFIED BY 'StrongScannerPass123!';
 
--- Grant global read privileges
+-- Grant global SELECT privilege
 GRANT SELECT ON *.* TO 'tanableuser'@'localhost';
 
 -- Verify and flush privileges
@@ -41,34 +60,176 @@ SHOW GRANTS FOR 'tanableuser'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-### Application / Analyst User Provisioning
-
+### 2.2 Application & Analyst User Provisioning
 ```sql
--- Create user with restricted host IP
+-- 1. Create account with restricted host IP
 CREATE USER 'ibeatsreaduser'@'Host_IP' IDENTIFIED BY 'YourStrongPassword';
 
--- Scope: Single database (all tables)
+-- 2. Grant privileges based on required scope:
+-- Single Database (All Tables)
 GRANT SELECT ON your_database.* TO 'ibeatsreaduser'@'%';
 
--- Scope: Specific table only
+-- Specific Table Only
 GRANT SELECT ON your_database.table_name TO 'ibeatsreaduser'@'%';
 
--- Scope: All databases global read
+-- Global Read Access
 GRANT SELECT ON *.* TO 'ibeatsreaduser'@'%';
 
--- Revoke permissions
+-- 3. Revoke privileges when necessary
 REVOKE SELECT ON your_database.* FROM 'ibeatsreaduser'@'%';
 
--- Apply changes
+-- 4. Apply privilege alterations
 FLUSH PRIVILEGES;
 ```
 
 ---
 
-## 3. Logical Backup & Restore (mysqldump & Gzip)
+## 3. Maintenance Pre-Checks
 
-### Export AWS RDS MySQL Database to Local Storage
+### 3.1 Linux OS-Level Pre-Check Script
+```bash
+{
+  echo "=== OS Timestamp ==="; date;
+  echo "=== Hostname ==="; hostname;
+  echo "=== Network Routing ==="; ip r l;
+  echo "=== Memory Usage ==="; free -m;
+  echo "=== Disk Utilization ==="; df -h;
+  echo "=== CPU Hardware Info ==="; lscpu;
+  echo "=== MySQL Running Processes ==="; ps -ef | grep -i mysql;
+  echo "=== MySQL Base Config ==="; cat /etc/my.cnf;
+  echo "=== Data Directory Disk Footprint ==="; du -sh /mysql/data;
+  echo "=== MySQL Engine Version ==="; mysql -V;
+} >> /home/infra.mg/prechecks_linux_$(date +%d%m%Y).txt
+```
 
+### 3.2 MySQL Database-Level Diagnostic Pre-Check Script
+```sql
+-- Start capture session
+tee /home/infra.mg/prechecks_mysql_04072026.txt
+
+-- Engine uptime and basic status
+status;
+
+-- Configured users and source host constraints
+SELECT user, host FROM mysql.user;
+
+-- Inventory of hosted schemas
+SHOW DATABASES;
+
+-- Cumulative storage footprint per database (in MB)
+SELECT table_schema AS "DB Name",
+       ROUND(SUM(data_length + index_length) / 1024 / 1024, 1) AS "DB Size in MB"
+FROM information_schema.tables
+GROUP BY table_schema;
+
+-- Detect active connected replicas streaming binary logs
+SELECT SUBSTRING_INDEX(host, ':', 1) AS "Replica IP Address"
+FROM information_schema.processlist
+WHERE command = 'Binlog Dump';
+
+-- Replica replication health check
+SHOW REPLICA STATUS\G
+
+-- Terminate capture session
+notee
+```
+
+---
+
+## 4. Storage & Capacity Sizing
+
+### 4.1 Database-Level Storage Utilization (in GB)
+```sql
+SELECT table_schema AS "Database Name",
+       ROUND(SUM(data_length + index_length) / 1024 / 1024 / 1024, 2) AS "Size (GB)"
+FROM information_schema.tables
+GROUP BY table_schema
+ORDER BY SUM(data_length + index_length) DESC;
+```
+
+### 4.2 Table-Level Storage Utilization (in MB)
+```sql
+SELECT TABLE_NAME,
+       ROUND((DATA_LENGTH + INDEX_LENGTH) / 1024 / 1024, 2) AS Size_MB
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = 'your_database_name'
+ORDER BY (DATA_LENGTH + INDEX_LENGTH) DESC;
+```
+
+---
+
+## 5. Connections, Limits & Timeout Governance
+
+### 5.1 Timeout Threshold Defaults
+
+| Parameter | Default Value | Recommended Production Setting | Functional Purpose |
+|---|---|---|---|
+| `wait_timeout` | 28800s (8h) | 300s – 600s | Idle duration before terminating non-interactive application pool connections. |
+| `interactive_timeout` | 28800s (8h) | 1800s – 3600s | Idle duration before terminating CLI interactive client (`mysql`) sessions. |
+
+### 5.2 Connection Concurrency Inspection & Limits
+```sql
+-- Query configured maximum concurrent client capacity
+SHOW VARIABLES LIKE 'max_connections';
+SELECT @@max_connections;
+
+-- Query current actively connected threads
+SHOW STATUS LIKE 'Threads_connected';
+
+-- Dynamic update (runtime change without server restart)
+SET GLOBAL max_connections = 1000;
+```
+
+---
+
+## 6. Process Monitoring & Session Termination
+
+### 6.1 Inspect Active Queries via `information_schema.PROCESSLIST`
+```sql
+SELECT id, user, host, db, command, time, state, LEFT(info, 200) AS query
+FROM information_schema.PROCESSLIST
+WHERE command <> 'Sleep'
+  AND id <> CONNECTION_ID()
+ORDER BY time DESC;
+```
+
+### 6.2 Inspect Active Queries via `performance_schema.threads`
+```sql
+SELECT processlist_id, processlist_user, processlist_db, processlist_command,
+       processlist_time, processlist_state, processlist_info
+FROM performance_schema.threads
+WHERE type = 'FOREGROUND'
+  AND processlist_command NOT IN ('Sleep', 'Daemon')
+  AND processlist_id <> CONNECTION_ID()
+ORDER BY processlist_time DESC;
+```
+
+### 6.3 Filter Out System & Replication Background Workers
+```sql
+SELECT id, user, db, command, time, state, LEFT(info, 200) AS query
+FROM information_schema.PROCESSLIST
+WHERE command NOT IN ('Sleep', 'Daemon')
+  AND id <> CONNECTION_ID()
+  AND user NOT IN ('system user', 'event_scheduler')
+ORDER BY time DESC;
+```
+
+### 6.4 Terminate Runaway Queries & Connections
+```sql
+-- Abort query execution while preserving client connection socket
+KILL QUERY 12345;
+
+-- Disconnect client connection and close socket
+KILL 12345;
+```
+
+> **Cross-Engine Advisory:** Queries utilizing `pg_stat_activity` or `\watch 1` are proprietary to **PostgreSQL**. To implement terminal polling in MySQL, execute via the Linux shell: `watch -n 1 "mysqladmin -u root -p processlist"`.
+
+---
+
+## 7. Logical Backup, Verification & Recovery
+
+### 7.1 Single-Schema AWS RDS Logical Export (mysqldump)
 ```powershell
 mysqldump -u administrator -p \
   -h edelweisssfin-uat.cjlds90gp3ah.ap-south-1.rds.amazonaws.com \
@@ -84,8 +245,7 @@ mysqldump -u administrator -p \
   uat_nuvama > C:\mysql\uat_nuvama_11_12.sql
 ```
 
-### Export All Databases from Docker Container
-
+### 7.2 Full Instance Export from Docker Container
 ```bash
 docker exec Hdfc-Mysql-Master-Prod-Final mysqldump \
   -u dbdump \
@@ -102,200 +262,122 @@ docker exec Hdfc-Mysql-Master-Prod-Final mysqldump \
   --quick > /backup/Hdfc-Mysql-Master-Prod-Final_$(date +%F).sql
 ```
 
-### Verify Gzip Backup File Integrity
-
+### 7.3 Gzip Backup File Integrity Verification
 ```bash
-# Verify file integrity and inspect the last 20 lines (checks for clean completion dump tag)
+# Decompress stream to tail output to confirm clean dump completion tag
 zcat /backup/unused_DB_Backup_before_drop_25102026.sql.gz | tail -20
 ```
 
-### Restore Compressed Backup (`.sql.gz`) with Logging
-
+### 7.4 Restore Compressed Backup Archive (`.sql.gz`)
 ```bash
 gunzip < /home/infra.mg/all_db_17_07_25-233801.sql.gz | mysql -u root -p > /home/infra.mg/restore_180725.log 2>&1
 ```
 
 ---
 
-## 4. Database & Table Sizing Inquiries
+## 8. Replication Administration & Error Handling
 
-### Database-Level Size Summary (in GB)
-
+### 8.1 Replication Status & Coordinate Inspection
 ```sql
-SELECT table_schema AS "Database Name",
-       ROUND(SUM(data_length + index_length) / 1024 / 1024 / 1024, 2) AS "Size (GB)"
-FROM information_schema.tables
-GROUP BY table_schema
-ORDER BY SUM(data_length + index_length) DESC;
-```
-
-### Table-Level Size Summary for Specific Database (in MB)
-
-```sql
-SELECT TABLE_NAME,
-       ROUND((DATA_LENGTH + INDEX_LENGTH) / 1024 / 1024, 2) AS Size_MB
-FROM information_schema.TABLES
-WHERE TABLE_SCHEMA = 'your_database_name'
-ORDER BY (DATA_LENGTH + INDEX_LENGTH) DESC;
-```
-
----
-
-## 5. Replication Monitoring & Troubleshooting
-
-### Check Source & Replica Status
-
-```sql
--- Source current log position
+-- Check Source (Master) current binlog coordinates
 SHOW BINARY LOG STATUS;   -- MySQL 8.2+
-SHOW MASTER STATUS;       -- MySQL 8.0
+SHOW MASTER STATUS;       -- MySQL 8.0 and earlier
 
--- Replica status
+-- Check Replica sync health and replication lag
 SHOW REPLICA STATUS\G     -- MySQL 8.0.22+
 SHOW SLAVE STATUS\G       -- MySQL 5.7 / Legacy
 
--- Verify binary logging state and storage directory
+-- Verify binary logging configuration & path
 SHOW VARIABLES LIKE 'log_bin%';
 SHOW VARIABLES LIKE 'datadir';
 
--- Check persisted coordinates
+-- Read persisted transaction positions on replica
 SELECT Master_log_name, Master_log_pos FROM mysql.slave_relay_log_info;
 SELECT Master_log_name, Master_log_pos FROM mysql.slave_master_info;
 ```
 
-### Resolve Replication Error 1032 (`HA_ERR_KEY_NOT_FOUND`)
-
-Error 1032 occurs when a record to be updated or deleted is missing on the replica. Use idempotent mode temporarily to bypass the missing row error:
+### 8.2 Resolve Replication Error 1032 (`HA_ERR_KEY_NOT_FOUND`)
+Error 1032 occurs on row-based replication when an update or delete targets a primary key missing on the replica:
 
 ```sql
--- Step 1: Stop replica worker
-STOP REPLICA;
+-- 1. Stop replication worker threads
+STOP REPLICA; -- or STOP SLAVE;
 
--- Step 2: Switch execution mode to idempotent (ignores duplicate key and missing key errors)
+-- 2. Switch to idempotent execution mode
 -- MySQL 8.0.26+ syntax:
 SET GLOBAL replica_exec_mode = 'IDEMPOTENT';
 
 -- Legacy / MySQL 5.7 syntax:
 SET GLOBAL slave_exec_mode = 'IDEMPOTENT';
 
--- Step 3: Start replica and monitor progress
-START REPLICA;
+-- 3. Restart replication and verify convergence
+START REPLICA; -- or START SLAVE;
 SHOW REPLICA STATUS\G
 
--- Step 4: Once past error 1032, revert to strict mode
+-- 4. Re-enable strict replication mode once lag clears
 STOP REPLICA;
-SET GLOBAL replica_exec_mode = 'STRICT'; -- or slave_exec_mode = 'STRICT'
+SET GLOBAL replica_exec_mode = 'STRICT'; -- or SET GLOBAL slave_exec_mode = 'STRICT';
 START REPLICA;
 SHOW REPLICA STATUS\G
 ```
 
-### Replication Lag Tuning (Fast Catch-up)
+### 8.3 Replication Catch-Up Throughput Tuning (Reducing Lag)
+
+| Parameter | ACID Durability Mode | Catch-Up Mode (High IOPS) | Functional Description |
+|---|---|---|---|
+| `sync_binlog` | `1` | `400` – `500` | Controls frequency of binary log fsync writes to disk. |
+| `innodb_flush_log_at_trx_commit` | `1` | `2` | Writes redo log to OS cache per transaction; flushes to disk once per second. |
 
 ```sql
--- Check current durability values
+-- Inspect current persistence settings
 SHOW GLOBAL VARIABLES LIKE '%sync_binlog%';
 SHOW GLOBAL VARIABLES LIKE '%trx%';
 
--- Set relaxed sync parameters for high-throughput replica catch-up (Run on Replica only)
-SET GLOBAL sync_binlog = 400;                     -- Alternative: 500
+-- Apply high-throughput settings on the Replica host
+SET GLOBAL sync_binlog = 400;
 SET GLOBAL innodb_flush_log_at_trx_commit = 2;
 
--- Restore ACID durability once lag returns to 0 seconds
+-- Restore standard ACID compliance once replication delay reaches 0s
 SET GLOBAL sync_binlog = 1;
 SET GLOBAL innodb_flush_log_at_trx_commit = 1;
 ```
 
 ---
 
-## 6. Prechecks (Health Checks Before Maintenance)
+## 9. Slow Query Log Extraction & Alerting
 
-### Linux Host-Level Precheck Script
-
-```bash
-{
-  echo "=== OS Timestamp ==="; date;
-  echo "=== Hostname ==="; hostname;
-  echo "=== Network Routing ==="; ip r l;
-  echo "=== Memory Usage ==="; free -m;
-  echo "=== Disk Utilization ==="; df -h;
-  echo "=== CPU Hardware Info ==="; lscpu;
-  echo "=== MySQL Processes ==="; ps -ef | grep -i mysql;
-  echo "=== MySQL Config (my.cnf) ==="; cat /etc/my.cnf;
-  echo "=== MySQL Data Dir Size ==="; du -sh /mysql/data;
-  echo "=== MySQL Binary Version ==="; mysql -V;
-} >> /home/infra.mg/prechecks_linux_$(date +%d%m%Y).txt
-```
-
-### MySQL Database-Level Precheck Script
-
-Execute inside the MySQL client to record all diagnostic states via `tee`:
-
+### 9.1 Inspect Slow Query Engine Configuration
 ```sql
--- Start logging output
-tee /home/infra.mg/prechecks_mysql_04072026.txt
-
--- Server status and uptime
-status;
-
--- Users and authorized hosts
-SELECT user, host FROM mysql.user;
-
--- Existing databases
-SHOW DATABASES;
-
--- Total size per database (in MB)
-SELECT table_schema AS "DB Name",
-       ROUND(SUM(data_length + index_length) / 1024 / 1024, 1) AS "DB Size in MB"
-FROM information_schema.tables
-GROUP BY table_schema;
-
--- Active replica connections streaming binlogs
-SELECT SUBSTRING_INDEX(host, ':', 1) AS "Replica IP Address"
-FROM information_schema.processlist
-WHERE command = 'Binlog Dump';
-
--- Replica health status
-SHOW REPLICA STATUS\G
-
--- Stop logging output
-notee
+SHOW VARIABLES WHERE Variable_name IN (
+  'slow_query_log',
+  'slow_query_log_file',
+  'long_query_time',
+  'log_output',
+  'log_timestamps',
+  'system_time_zone'
+);
 ```
 
----
-
-## 7. Process Monitoring & Slow Query Logs
-
-### Active Running Queries & Terminating Stuck Sessions
-
-```sql
--- Filter active running queries (excluding sleep and self)
-SELECT id, user, host, db, command, time, state, LEFT(info, 200) AS query
-FROM information_schema.PROCESSLIST
-WHERE command NOT IN ('Sleep', 'Daemon')
-  AND id <> CONNECTION_ID()
-  AND user NOT IN ('system user', 'event_scheduler')
-ORDER BY time DESC;
-
--- Terminate queries
-KILL QUERY 12345; -- Cancels query execution, preserves connection
-KILL 12345;       -- Closes connection entirely
-```
-
-### Slow Query Log Filtering & Email Notification
-
+### 9.2 Extract Slow Query Logs by Timestamp (Linux CLI)
 ```bash
-# Verify configuration
-SHOW VARIABLES WHERE Variable_name IN ('slow_query_log','slow_query_log_file','long_query_time','log_output');
+# Verify log directory path defined in configuration
+grep -i slow /etc/my.cnf
 
-# Extract logs between specific time windows
+# Method 1: AWK timestamp filter (ISO formatted logs)
 awk '/^# Time:/ {f = (\$3 >= "2026-12-26T18:30:00" && \$3 < "2026-12-27T18:30:00")} f' \
   /var/lib/mysql/slow.log > /tmp/slow_27dec.log
 
-# Send extracted report via email
+# Method 2: SED string match between explicit start and end markers
+sed -n '/2026-12-27T00:00:14/,/2026-12-27T18:56:57/p' \
+  /mnt/data/mysql/mysql-slow.log > /home/infra.mg/errorlog_271226.txt
+```
+
+### 9.3 Transmit Extracted Reports via SMTP Relay
+```bash
 /home/infra.mg/scripts/sendEmail \
   -f "nttin.db.mysql@global.ntt" \
   -t "nttin.db.mysql@global.ntt" \
-  -a "/tmp/slow_27dec.log" \
-  -u "Slow Query Log Report" \
+  -a "/home/infra.mg/errorlog_271226.txt" \
+  -u "Slow Query Log Diagnostic Extract" \
   -s "202.87.39.93:25"
 ```
