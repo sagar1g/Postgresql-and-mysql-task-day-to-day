@@ -183,6 +183,19 @@ sed -n '/Time: 160122/,$p' /ntss_data/mysql/slow-querys.log > /ntss_data/output.
 mysqldumpslow -s t -g "WHERE" /ntss_data/output.txt > /home/infra.mg/slowdump138_31012016.log
 ```
 
+```
+cat /etc/my.cnf | grep slow
+ 
+less /mnt/vol1/MysqlDB/mysql-slow.log | grep 2026-05-17
+ 
+awk '/2026-12-27T00:00:14/,/2026-09-28T18:56:57/' /mnt/data/mysql/mysql-slow.log > /home/infra.mg/errorlog_271226.txt
+ 
+sed -n '2026-12-27T00:00:14/,/2026-09-28T18:56:57/p' /mnt/data/mysql/mysql-slow.log > /home/infra.mg/errorlog_271226.txt
+ 
+/home/infra.mg/scripts/sendEmail -f "nttin.db.mysql@global.ntt" -t "nttin.db.mysql@global.ntt" -a "/home/infra.mg/slowlog_271226.txt" -u "PFA" -s "202.87.39.93:25"
+
+ ```
+
 ## Dump extraction
 
 Single database from a full dump:
