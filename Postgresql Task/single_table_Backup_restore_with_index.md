@@ -54,9 +54,11 @@ END $$;
 
 COMMIT;
 ```
-```note
-It renames your old ucg_grid table, along with its indexes and sequences, by adding _bak3112. This frees the original names for the restore. No data is copied or deleted.
-```
+> [!NOTE]
+> Step 1 renames the old `ucg_grid` table, along with its indexes and owned sequences, by adding `_bak3112`.
+> This frees the original names for the restore. No data is copied or deleted.
+
+
 ## Step 2: Back Up the Table (`commpro_dev_new`)
 
 Run from the OS shell, not inside `psql`:
